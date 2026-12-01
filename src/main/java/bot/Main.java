@@ -2,6 +2,10 @@ package bot;
 
 import bot.gateway.PengradGateway;
 import bot.gateway.TelegramGateway;
+import bot.storage.ExpenseStorage;
+import bot.storage.FileStorage;
+
+import java.io.IOException;
 
 public class Main {
     public static void main(String[] args) {
@@ -12,7 +16,16 @@ public class Main {
         }
 
         TelegramGateway gateway = new PengradGateway(token);
-        Bot bot = new Bot(gateway);
+
+        ExpenseStorage storage;
+
+        try {
+            storage = new FileStorage();
+        } catch (IOException e) {
+            throw new IllegalStateException("Не удалось создать каталог для хранения расходов", e);
+        }
+
+        Bot bot = new Bot(gateway, storage);
         bot.start();
     }
 }

@@ -1,4 +1,6 @@
-package bot.storage;
+package bot.service;
+
+import bot.storage.ExpenseStorage;
 
 import bot.model.Expense;
 import bot.model.ExpenseCategory;
@@ -10,9 +12,9 @@ import java.util.List;
 
 public class ExpenseService {
 
-    private final FileStorage storage;
+    private final ExpenseStorage storage;
 
-    public ExpenseService(FileStorage storage) {
+    public ExpenseService(ExpenseStorage storage) {
         this.storage = storage;
     }
 

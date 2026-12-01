@@ -4,13 +4,12 @@ import bot.gateway.TelegramGateway;
 import bot.input.*;
 import bot.model.Expense;
 import bot.model.ExpenseCategory;
-import bot.storage.ExpenseService;
-import bot.storage.FileStorage;
+import bot.service.ExpenseService;
+import bot.storage.ExpenseStorage;
 
 import java.io.IOException;
 
 import java.util.List;
-//import java.util.Random;
 
 public class Bot {
     private static final String HELP_TEXT = """
@@ -24,19 +23,11 @@ public class Bot {
 Пример: 250 транспорт такси """;
     private final TelegramGateway gateway;
     private final ExpenseParser parser;
-    private final FileStorage storage;
     private final ExpenseService service;
 
-    public Bot(TelegramGateway gateway) {
+    public Bot(TelegramGateway gateway, ExpenseStorage storage) {
         this.gateway = gateway;
         parser = new ExpenseParser();
-
-        try {
-            storage = new FileStorage();
-        } catch (IOException e) {
-            throw new IllegalStateException("Не удалось создать каталог для хранения расходов", e);
-        }
-
         service = new ExpenseService(storage);
     }
 

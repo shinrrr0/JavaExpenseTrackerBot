@@ -2,7 +2,6 @@ package bot.storage;
 
 import bot.model.Expense;
 import bot.model.ExpenseCategory;
-import bot.service.ExpenseStorage;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -52,6 +51,7 @@ public class FileStorage implements ExpenseStorage {
         );
     }
 
+    @Override
     public void saveExpenses(long chatId, List<Expense> expenses) throws IOException {
         Path path = getUserFile(chatId);
 
@@ -62,6 +62,7 @@ public class FileStorage implements ExpenseStorage {
         Files.write(path, lines, StandardCharsets.UTF_8);
     }
 
+    @Override
     public List<Expense> loadExpenses(long chatId) throws IOException {
         if (!hasUserFile(chatId)) {
             return new ArrayList<>();
