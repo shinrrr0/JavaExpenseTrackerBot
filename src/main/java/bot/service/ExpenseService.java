@@ -4,10 +4,14 @@ import bot.storage.ExpenseStorage;
 
 import bot.model.Expense;
 import bot.model.ExpenseCategory;
+import bot.model.ExpenseReport;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 
 public class ExpenseService {
@@ -41,6 +45,25 @@ public class ExpenseService {
 
     public List<Expense> getExpenses(long chatId) throws IOException {
         return storage.loadExpenses(chatId);
+    }
+
+    public ExpenseReport getReport(long chatId, LocalDate start, LocalDate end) throws IOException {
+        Map<ExpenseCategory, Long> categories = new EnumMap<>(ExpenseCategory.class);
+        long total_amount = 0;
+        Expense largest = null;
+
+        for (Expense expense : getExpenses(chatId)) {
+            LocalDate date = expense.dateTime().toLocalDate();
+            if (date.isBefore(start) || date.isAfter(end)) continue;
+
+            total_amount = Math.addExact(total_amount, expense.amount());
+            categories.merge(expense.category(), expense.amount(), Long::sum);
+            if (largest == null || expense.amount() > largest.amount()) {
+                largest = expense;
+            }
+        }
+
+        return new ExpenseReport(total_amount, categories, largest);
     }
 
     public long getTotalAmount(long chatId) throws IOException {

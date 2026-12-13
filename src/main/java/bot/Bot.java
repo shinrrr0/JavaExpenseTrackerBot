@@ -4,23 +4,36 @@ import bot.gateway.TelegramGateway;
 import bot.input.*;
 import bot.model.Expense;
 import bot.model.ExpenseCategory;
+import bot.model.ExpenseReport;
 import bot.service.ExpenseService;
 import bot.storage.ExpenseStorage;
 
 import java.io.IOException;
-
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.List;
 
 public class Bot {
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
+    private static final String STATS_HELP = """
+/stats week - с понедельника по сегодня
+/stats month - с начала месяца по сегодня
+/stats 01.03.2026 15.03.2026 - за период включительно""";
     private static final String HELP_TEXT = """
 Привет!
 Это справка для того, чтобы ты разобрался, что умеет бот.
 1./start - начало работы бота
 2./categories - напишет какие категории доступны для ввода
 3./history - покажет 10 последних твоих вводов трат и категорий
+4./stats - отчёт о расходах
+%s
 Для того, чтобы ты не ошибся, держи корректный ввод сообщения, чтобы бот добавил его в список: 
 Потраченная сумма, категория, комментарий(не обязателен). 
-Пример: 250 транспорт такси """;
+Пример: 250 транспорт такси """.formatted(STATS_HELP);
     private final TelegramGateway gateway;
     private final ExpenseParser parser;
     private final ExpenseService service;
@@ -79,6 +92,7 @@ public class Bot {
             case "/help" -> commandHelp();
             case "/categories" -> commandCategories();
             case "/history" -> commandHistory(chatId);
+            case "/stats" -> commandStats(chatId, text);
             default -> "Ты написал: " + text;
         };
     }
@@ -116,6 +130,54 @@ public class Bot {
         } catch (IOException ex) {
             ex.printStackTrace();
             return "Не удалось загрузить историю";
+        }
+    }
+
+    private String commandStats(long chatId, String text) {
+        String[] parts = text.trim().split("\\s+");
+        LocalDate end = LocalDate.now();
+        LocalDate start;
+
+        try {
+            if (parts.length == 2 && parts[1].equals("week")) {
+                start = end.with(DayOfWeek.MONDAY);
+            }
+            else if (parts.length == 2 && parts[1].equals("month")) {
+                start = end.withDayOfMonth(1);
+            }
+            else if (parts.length == 3) {
+                start = LocalDate.parse(parts[1], DATE_FORMAT);
+                end = LocalDate.parse(parts[2], DATE_FORMAT);
+                if (start.isAfter(end)) return "Дата начала не может быть позже даты окончания";
+            }
+            else {
+                return STATS_HELP;
+            }
+        } catch (DateTimeParseException e) {
+            return "Некорректная дата. Используй формат ДД.ММ.ГГГГ";
+        }
+
+        try {
+            ExpenseReport report = service.getReport(chatId, start, end);
+            Expense largest = report.largest();
+            if (largest == null) return "За этот период расходов нет";
+
+            StringBuilder sb = new StringBuilder();
+            sb.append("Расходы за %s — %s\n".formatted(start.format(DATE_FORMAT), end.format(DATE_FORMAT)));
+            sb.append("Всего: ").append(Expense.formatAmount(report.total_amount())).append("\n");
+            report.categories().forEach((category, amount) ->
+                    sb.append("%s %s — %s\n".formatted(category.getEmoji(), category.getTitle(), Expense.formatAmount(amount))));
+
+            sb.append("Самая крупная трата: #%d %s — %s (%s)".formatted(
+                    largest.id(), largest.category().getTitle(), largest.getFormattedAmount(),
+                    largest.dateTime().format(DATE_FORMAT)));
+            if (!largest.description().isBlank()) sb.append("\n").append(largest.description());
+            return sb.toString();
+        } catch (IOException ex) {
+            ex.printStackTrace();
+            return "Не удалось загрузить расходы";
+        } catch (ArithmeticException ex) {
+            return "Слишком большая сумма расходов за этот период";
         }
     }
 

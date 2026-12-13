@@ -26,6 +26,10 @@ public record Expense(long id, long amount, ExpenseCategory category, String des
     }
 
     public String getFormattedAmount() {
+        return formatAmount(amount);
+    }
+
+    public static String formatAmount(long amount) {
         return String.format("%d.%02d ₽", amount / 100, amount % 100);
     }
 }
