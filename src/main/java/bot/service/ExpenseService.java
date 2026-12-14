@@ -43,6 +43,19 @@ public class ExpenseService {
         return expense;
     }
 
+    public void setLimit(long chatId, ExpenseCategory category, long amount) throws IOException {
+        storage.saveLimit(chatId, category, amount);
+    }
+
+    public Long getRemainingBudget(long chatId, Expense expense) throws IOException {
+        long limit = storage.loadLimit(chatId, expense.category());
+        if (limit == 0) return null;
+
+        LocalDate date = expense.dateTime().toLocalDate();
+        ExpenseReport report = getReport(chatId, date.withDayOfMonth(1), date);
+        return limit - report.categories().getOrDefault(expense.category(), 0L);
+    }
+
     public List<Expense> getExpenses(long chatId) throws IOException {
         return storage.loadExpenses(chatId);
     }

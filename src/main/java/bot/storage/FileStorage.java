@@ -13,10 +13,36 @@ import java.nio.charset.StandardCharsets;
 
 public class FileStorage implements ExpenseStorage {
 
-    private final Path dataDirectory = Path.of("data");
+    private final Path dataDirectory;
 
     public FileStorage() throws IOException {
+        this(Path.of("data"));
+    }
+
+    public FileStorage(Path dataDirectory) throws IOException {
+        this.dataDirectory = dataDirectory;
         Files.createDirectories(dataDirectory);
+    }
+
+    private Path getLimitFile(long chatId, ExpenseCategory category) {
+        return dataDirectory.resolve(chatId + "_" + category + ".limit");
+    }
+
+    @Override
+    public long loadLimit(long chatId, ExpenseCategory category) throws IOException {
+        Path path = getLimitFile(chatId, category);
+        if (!Files.exists(path)) return 0;
+
+        try {
+            return Long.parseLong(Files.readString(path));
+        } catch (NumberFormatException e) {
+            throw new IOException("Некорректный лимит", e);
+        }
+    }
+
+    @Override
+    public void saveLimit(long chatId, ExpenseCategory category, long amount) throws IOException {
+        Files.writeString(getLimitFile(chatId, category), Long.toString(amount));
     }
 
     public Path getUserFile(long chatId) {

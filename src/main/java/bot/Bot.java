@@ -31,6 +31,7 @@ public class Bot {
 3./history - покажет 10 последних твоих вводов трат и категорий
 4./stats - отчёт о расходах
 %s
+5./limit 15000 еда - установить или изменить месячный лимит на еду
 Для того, чтобы ты не ошибся, держи корректный ввод сообщения, чтобы бот добавил его в список: 
 Потраченная сумма, категория, комментарий(не обязателен). 
 Пример: 250 транспорт такси """.formatted(STATS_HELP);
@@ -68,6 +69,7 @@ public class Bot {
                         expense.getFormattedAmount(),
                         expense.description()
                 );
+                answer += budgetMessage(chatId, expense);
             } catch (IllegalArgumentException e) {
                 answer = "Ошибка: " + e.getMessage();
             } catch (IOException e) {
@@ -93,6 +95,7 @@ public class Bot {
             case "/categories" -> commandCategories();
             case "/history" -> commandHistory(chatId);
             case "/stats" -> commandStats(chatId, text);
+            case "/limit" -> commandLimit(chatId, text);
             default -> "Ты написал: " + text;
         };
     }
@@ -130,6 +133,37 @@ public class Bot {
         } catch (IOException ex) {
             ex.printStackTrace();
             return "Не удалось загрузить историю";
+        }
+    }
+
+    private String commandLimit(long chatId, String text) {
+        String[] parts = text.trim().split("\\s+", 2);
+        if (parts.length < 2) return "Пример: /limit 15000 еда";
+
+        try {
+            ParsedExpense parsed = parser.parse(parts[1]);
+            if (!parsed.description().isBlank()) return "Пример: /limit 15000 еда";
+
+            service.setLimit(chatId, parsed.category(), parsed.amount());
+            return "Лимит на месяц: %s — %s".formatted(
+                    parsed.category().getTitle(), Expense.formatAmount(parsed.amount()));
+        } catch (IllegalArgumentException e) {
+            return "Ошибка: " + e.getMessage();
+        } catch (IOException e) {
+            e.printStackTrace();
+            return "Не удалось сохранить лимит";
+        }
+    }
+
+    private String budgetMessage(long chatId, Expense expense) {
+        try {
+            Long remaining = service.getRemainingBudget(chatId, expense);
+            if (remaining == null) return "";
+            if (remaining < 0) return "\n⚠️ Лимит превышен на " + Expense.formatAmount(-remaining);
+            return "\nОсталось на месяц: " + Expense.formatAmount(remaining);
+        } catch (IOException | ArithmeticException e) {
+            e.printStackTrace();
+            return "\nНе удалось проверить лимит";
         }
     }
 
