@@ -8,6 +8,10 @@ import java.util.List;
 
 public interface ExpenseStorage {
 
+    List<ExpenseCategory> loadCategories(long chatId) throws IOException;
+
+    void saveCategories(long chatId, List<ExpenseCategory> categories) throws IOException;
+
     List<Expense> loadExpenses(long chatId) throws IOException;
 
     void saveExpenses(long chatId, List<Expense> expenses) throws IOException;

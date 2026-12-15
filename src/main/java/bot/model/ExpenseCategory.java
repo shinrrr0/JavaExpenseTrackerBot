@@ -1,55 +1,35 @@
 package bot.model;
 
-public enum ExpenseCategory {
-    FOOD("еда", "🍔"),
-    TRANSPORT("транспорт", "\uD83D\uDE8C"),
-    ENTERTAINMENT("развлечения", "\uD83C\uDFAE"),
-    SHOPPING("покупки", "\uD83D\uDECD\uFE0F"),
-    EDUCATION("учёба", "\uD83D\uDCDA"),
-    HEALTH("здоровье", "💊"),
-    OTHER("другое", "\uD83D\uDCE6");
+import java.util.List;
 
-    private final String title;
-    private final String emoji;
+public record ExpenseCategory(String id, String title, String emoji, boolean deleted) {
+    public static final ExpenseCategory FOOD = new ExpenseCategory("FOOD", "еда", "🍔", false);
+    public static final ExpenseCategory TRANSPORT = new ExpenseCategory("TRANSPORT", "транспорт", "🚌", false);
+    public static final ExpenseCategory ENTERTAINMENT = new ExpenseCategory("ENTERTAINMENT", "развлечения", "🎮", false);
+    public static final ExpenseCategory SHOPPING = new ExpenseCategory("SHOPPING", "покупки", "🛍️", false);
+    public static final ExpenseCategory EDUCATION = new ExpenseCategory("EDUCATION", "учёба", "📚", false);
+    public static final ExpenseCategory HEALTH = new ExpenseCategory("HEALTH", "здоровье", "💊", false);
+    public static final ExpenseCategory OTHER = new ExpenseCategory("OTHER", "другое", "📦", false);
 
-    ExpenseCategory(String title, String emoji) {
-        this.title = title;
-        this.emoji = emoji;
+    public static final List<ExpenseCategory> DEFAULTS = List.of(
+            FOOD, TRANSPORT, ENTERTAINMENT, SHOPPING, EDUCATION, HEALTH, OTHER
+    );
+
+    public ExpenseCategory(String id, String title, boolean deleted) {
+        this(id, title, "🏷️", deleted);
     }
 
     public String getTitle() {
-        return title;
+        return deleted ? title + " (удалена)" : title;
     }
 
     public String getEmoji() {
         return emoji;
     }
 
-    public static ExpenseCategory fromString(String input) {
-        if (input == null) {
-            return null;
-        }
-
-        String normalized = input.trim();
-
-        for (ExpenseCategory category : values()) {
-            if (category.title.equalsIgnoreCase(normalized)) {
-                return category;
-            }
-        }
-
-        return null;
-    }
-
-    public static ExpenseCategory fromValue(String input) {
-        if (input == null) {
-            return null;
-        }
-
-        String normalized = input.trim();
-
-        for (ExpenseCategory category : values()) {
-            if (category.title.equalsIgnoreCase(normalized)) {
+    public static ExpenseCategory find(List<ExpenseCategory> categories, String title) {
+        for (ExpenseCategory category : categories) {
+            if (!category.deleted && category.title.equalsIgnoreCase(title)) {
                 return category;
             }
         }

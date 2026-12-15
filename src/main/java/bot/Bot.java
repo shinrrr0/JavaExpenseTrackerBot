@@ -23,6 +23,11 @@ public class Bot {
 /stats week - с понедельника по сегодня
 /stats month - с начала месяца по сегодня
 /stats 01.03.2026 15.03.2026 - за период включительно""";
+    private static final String CATEGORY_HELP = """
+/category add кофе - создать категорию
+/category rename кофе кафе - переименовать категорию
+/category delete кафе - удалить категорию
+Название категории пишется одним словом.""";
     private static final String HELP_TEXT = """
 Привет!
 Это справка для того, чтобы ты разобрался, что умеет бот.
@@ -32,9 +37,11 @@ public class Bot {
 4./stats - отчёт о расходах
 %s
 5./limit 15000 еда - установить или изменить месячный лимит на еду
+6./category - свои категории
+%s
 Для того, чтобы ты не ошибся, держи корректный ввод сообщения, чтобы бот добавил его в список: 
 Потраченная сумма, категория, комментарий(не обязателен). 
-Пример: 250 транспорт такси """.formatted(STATS_HELP);
+Пример: 250 транспорт такси """.formatted(STATS_HELP, CATEGORY_HELP);
     private final TelegramGateway gateway;
     private final ExpenseParser parser;
     private final ExpenseService service;
@@ -59,7 +66,7 @@ public class Bot {
         }
         else if (input instanceof ExpenseInput) {
             try {
-                ParsedExpense parsed = parser.parse(text);
+                ParsedExpense parsed = parser.parse(text, service.getCategories(chatId));
                 Expense expense = service.addExpense(chatId, parsed.amount(), parsed.category(), parsed.description());
 
                 answer = "✅ Расход #%d добавлен!\n%s %s — %s\n%s".formatted(
@@ -92,7 +99,7 @@ public class Bot {
         return switch (command) {
             case "/start" -> commandStart();
             case "/help" -> commandHelp();
-            case "/categories" -> commandCategories();
+            case "/categories", "/category" -> commandCategories(chatId, text);
             case "/history" -> commandHistory(chatId);
             case "/stats" -> commandStats(chatId, text);
             case "/limit" -> commandLimit(chatId, text);
@@ -103,17 +110,39 @@ public class Bot {
         return "Привет! Этот бот поможет тебе учитывать свои расходы\nВведи /help чтобы увидеть список доступных комманд";
     }
 
-    private String commandCategories() {
-        StringBuilder result = new StringBuilder();
+    private String commandCategories(long chatId, String text) {
+        String[] parts = text.trim().split("\\s+");
 
-        for (ExpenseCategory category : ExpenseCategory.values()) {
-            result.append(category.getEmoji())
-                    .append(" ")
-                    .append(category.getTitle())
-                    .append("\n");
+        try {
+            if (parts[0].equals("/categories")) {
+                StringBuilder result = new StringBuilder();
+                for (ExpenseCategory category : service.getCategories(chatId)) {
+                    result.append(category.getEmoji())
+                            .append(" ")
+                            .append(category.getTitle())
+                            .append("\n");
+                }
+                return result.toString();
+            }
+            if (parts.length == 3 && parts[1].equals("add")) {
+                service.addCategory(chatId, parts[2]);
+                return "Категория добавлена: " + parts[2];
+            }
+            if (parts.length == 4 && parts[1].equals("rename")) {
+                service.renameCategory(chatId, parts[2], parts[3]);
+                return "Категория переименована: " + parts[2] + " → " + parts[3];
+            }
+            if (parts.length == 3 && parts[1].equals("delete")) {
+                service.deleteCategory(chatId, parts[2]);
+                return "Категория удалена: " + parts[2];
+            }
+            return CATEGORY_HELP;
+        } catch (IllegalArgumentException e) {
+            return "Ошибка: " + e.getMessage();
+        } catch (IOException e) {
+            e.printStackTrace();
+            return "Не удалось загрузить или сохранить категории";
         }
-
-        return result.toString();
     }
 
     private String commandHistory(long chatId) {
@@ -141,7 +170,7 @@ public class Bot {
         if (parts.length < 2) return "Пример: /limit 15000 еда";
 
         try {
-            ParsedExpense parsed = parser.parse(parts[1]);
+            ParsedExpense parsed = parser.parse(parts[1], service.getCategories(chatId));
             if (!parsed.description().isBlank()) return "Пример: /limit 15000 еда";
 
             service.setLimit(chatId, parsed.category(), parsed.amount());

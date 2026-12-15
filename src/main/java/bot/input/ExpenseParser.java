@@ -3,9 +3,14 @@ package bot.input;
 import bot.model.ExpenseCategory;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public class ExpenseParser {
     public ParsedExpense parse(String text) {
+        return parse(text, ExpenseCategory.DEFAULTS);
+    }
+
+    public ParsedExpense parse(String text, List<ExpenseCategory> categories) {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Пустое сообщение");
         }
@@ -25,7 +30,7 @@ public class ExpenseParser {
             );
         }
 
-        ExpenseCategory category = ExpenseCategory.fromString(s_category);
+        ExpenseCategory category = ExpenseCategory.find(categories, s_category);
 
         if (category == null) {
             throw new IllegalArgumentException("Неизвестная категория");

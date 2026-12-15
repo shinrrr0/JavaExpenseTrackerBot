@@ -9,7 +9,7 @@ import bot.model.ExpenseReport;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -20,6 +20,50 @@ public class ExpenseService {
 
     public ExpenseService(ExpenseStorage storage) {
         this.storage = storage;
+    }
+
+    public List<ExpenseCategory> getCategories(long chatId) throws IOException {
+        return storage.loadCategories(chatId).stream().filter(category -> !category.deleted()).toList();
+    }
+
+    private void checkTitle(List<ExpenseCategory> categories, String title) {
+        if (title.isBlank() || title.startsWith("/") || title.contains(";") || title.chars().anyMatch(Character::isWhitespace)) {
+            throw new IllegalArgumentException("Название должно быть одним словом без ';' и без '/' в начале");
+        }
+        if (ExpenseCategory.find(categories, title) != null) {
+            throw new IllegalArgumentException("Такая категория уже есть");
+        }
+    }
+
+    private ExpenseCategory findCustomCategory(List<ExpenseCategory> categories, String title) {
+        ExpenseCategory category = ExpenseCategory.find(categories, title);
+        if (category == null) throw new IllegalArgumentException("Неизвестная категория");
+        if (ExpenseCategory.DEFAULTS.contains(category)) {
+            throw new IllegalArgumentException("Можно менять только свои категории");
+        }
+        return category;
+    }
+
+    public void addCategory(long chatId, String title) throws IOException {
+        List<ExpenseCategory> categories = storage.loadCategories(chatId);
+        checkTitle(categories, title);
+        categories.add(new ExpenseCategory("CUSTOM_" + categories.size(), title, false));
+        storage.saveCategories(chatId, categories);
+    }
+
+    public void renameCategory(long chatId, String title, String new_title) throws IOException {
+        List<ExpenseCategory> categories = storage.loadCategories(chatId);
+        ExpenseCategory category = findCustomCategory(categories, title);
+        checkTitle(categories, new_title);
+        categories.set(categories.indexOf(category), new ExpenseCategory(category.id(), new_title, false));
+        storage.saveCategories(chatId, categories);
+    }
+
+    public void deleteCategory(long chatId, String title) throws IOException {
+        List<ExpenseCategory> categories = storage.loadCategories(chatId);
+        ExpenseCategory category = findCustomCategory(categories, title);
+        categories.set(categories.indexOf(category), new ExpenseCategory(category.id(), category.title(), true));
+        storage.saveCategories(chatId, categories);
     }
 
     public Expense addExpense(long chatId, long amount, ExpenseCategory category, String description) throws IOException {
@@ -61,7 +105,7 @@ public class ExpenseService {
     }
 
     public ExpenseReport getReport(long chatId, LocalDate start, LocalDate end) throws IOException {
-        Map<ExpenseCategory, Long> categories = new EnumMap<>(ExpenseCategory.class);
+        Map<ExpenseCategory, Long> categories = new LinkedHashMap<>();
         long total_amount = 0;
         Expense largest = null;
 

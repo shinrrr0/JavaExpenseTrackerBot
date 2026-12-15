@@ -8,7 +8,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.nio.charset.StandardCharsets;
 
 public class FileStorage implements ExpenseStorage {
@@ -24,8 +26,32 @@ public class FileStorage implements ExpenseStorage {
         Files.createDirectories(dataDirectory);
     }
 
+    @Override
+    public List<ExpenseCategory> loadCategories(long chatId) throws IOException {
+        List<ExpenseCategory> categories = new ArrayList<>(ExpenseCategory.DEFAULTS);
+        Path path = dataDirectory.resolve(chatId + ".categories");
+        if (!Files.exists(path)) return categories;
+
+        for (String line : Files.readAllLines(path)) {
+            String[] parts = line.split(";", 3);
+            if (parts.length != 3) throw new IOException("Некорректная запись категории");
+            categories.add(new ExpenseCategory(parts[0], parts[1], Boolean.parseBoolean(parts[2])));
+        }
+        return categories;
+    }
+
+    @Override
+    public void saveCategories(long chatId, List<ExpenseCategory> categories) throws IOException {
+        List<String> lines = new ArrayList<>();
+        for (ExpenseCategory category : categories) {
+            if (ExpenseCategory.DEFAULTS.contains(category)) continue;
+            lines.add("%s;%s;%s".formatted(category.id(), category.title(), category.deleted()));
+        }
+        Files.write(dataDirectory.resolve(chatId + ".categories"), lines);
+    }
+
     private Path getLimitFile(long chatId, ExpenseCategory category) {
-        return dataDirectory.resolve(chatId + "_" + category + ".limit");
+        return dataDirectory.resolve(chatId + "_" + category.id() + ".limit");
     }
 
     @Override
@@ -60,18 +86,21 @@ public class FileStorage implements ExpenseStorage {
                 "%s;%s;%s;%s;%s",
                 expense.id(),
                 expense.amount(),
-                expense.category(),
+                expense.category().id(),
                 expense.description(),
                 expense.dateTime()
         );
     }
 
-    private Expense deserialize(String line) {
+    private Expense deserialize(String line, Map<String, ExpenseCategory> categories) throws IOException {
         String[] parts = line.split(";", 5);
+        ExpenseCategory category = categories.get(parts[2]);
+        if (category == null) throw new IOException("Не найдена категория расхода");
+
         return new Expense(
                 Long.parseLong(parts[0]),
                 Long.parseLong(parts[1]),
-                ExpenseCategory.valueOf(parts[2]),
+                category,
                 parts[3],
                 LocalDateTime.parse(parts[4])
         );
@@ -98,9 +127,13 @@ public class FileStorage implements ExpenseStorage {
 
         List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
         List<Expense> expenses = new ArrayList<>();
+        Map<String, ExpenseCategory> categories = new HashMap<>();
+        for (ExpenseCategory category : loadCategories(chatId)) {
+            categories.put(category.id(), category);
+        }
 
         for (String line: lines) {
-            expenses.add(deserialize(line));
+            expenses.add(deserialize(line, categories));
         }
 
         return expenses;

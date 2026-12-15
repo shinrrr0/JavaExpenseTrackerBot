@@ -102,6 +102,16 @@ class StatsTest implements TelegramGateway, ExpenseStorage {
     }
 
     @Override
+    public List<ExpenseCategory> loadCategories(long chatId) {
+        return fail();
+    }
+
+    @Override
+    public void saveCategories(long chatId, List<ExpenseCategory> categories) {
+        fail();
+    }
+
+    @Override
     public long loadLimit(long chatId, ExpenseCategory category) {
         return fail();
     }
